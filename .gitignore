@@ -13,3 +13,8 @@ crawl/
 tmp/
 data/barbora-crawl-report.json
 .npm-cache/
+
+# Self-hosting: secrets, the built app, and the one-time import dumps
+selfhost/.env
+selfhost/app/
+selfhost/cutover/

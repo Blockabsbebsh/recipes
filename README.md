@@ -40,6 +40,10 @@ The Supabase project URL and publishable key are included in `src/lib/supabase.t
 
 New sign-ups are disabled in the Supabase dashboard, which is why a public publishable key costs nothing: the key gets you as far as the sign-in screen. That setting is not in this repository, and some of the reasoning in [`docs/barbora-category-integration.md`](docs/barbora-category-integration.md) depends on it — read that before turning sign-ups on.
 
+## Self-hosting
+
+[`selfhost/`](selfhost/README.md) runs the app and the parts of Supabase it uses (Postgres, Auth, PostgREST, Realtime, the Barbora function) on a home server behind Tailscale, with the steps for moving the data over. The app code is the same; only the build points at a different origin.
+
 ## Testing
 
 ```bash
