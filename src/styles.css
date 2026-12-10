@@ -133,17 +133,8 @@ h2 { margin-bottom: .45rem; font-size: 1.1rem; line-height: 1.25; }
 .library-card { padding: 20px; }
 .library-card .eyebrow { color: var(--muted); }
 .library-main { min-width: 0; }
-.recipe-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); align-items: stretch; gap: 10px; }
-.recipe-tile { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--accent-tint-line, var(--line)); border-radius: 4px; background: var(--accent-wash, var(--surface)); transition: border-color .15s ease, box-shadow .15s ease; }
 /* The tile whose window is open, so closing it lands you somewhere you
    recognise rather than on an undifferentiated grid. */
-.recipe-tile.expanded { border-color: var(--accent-solid, var(--brand)); box-shadow: 0 0 0 1px var(--accent-solid, var(--brand)), var(--card-shadow); }
-.recipe-tile-summary { position: relative; display: grid; width: 100%; min-height: 92px; flex: 1 1 auto; padding: 11px 12px; align-content: space-between; gap: 9px; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.recipe-tile-copy strong, .recipe-tile-copy small { display: block; }
-.recipe-tile-copy strong { overflow-wrap: anywhere; font-size: 1.02rem; font-weight: var(--title-weight); letter-spacing: var(--title-tracking); line-height: 1.16; }
-.recipe-tile-meta { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
-.recipe-tile-meta .dish-tag { min-width: 0; overflow: hidden; padding: 3px 9px; font-size: .66rem; text-overflow: ellipsis; white-space: nowrap; }
-.recipe-tile-meta small { flex: 0 0 auto; color: var(--muted); font-size: .66rem; font-variant-numeric: tabular-nums; }
 .cuisine-tag { padding: 4px 10px; border-radius: 999px; background: var(--tint-chip); color: var(--ink-2); font-size: .7rem; font-weight: 600; }
 .dish-tag { padding: 4px 10px; border-radius: 999px; background: var(--accent-soft, var(--sunk)); color: var(--accent-ink, var(--ink-2)); font-size: .7rem; font-weight: 650; }
 
@@ -447,10 +438,10 @@ textarea { resize: vertical; line-height: 1.5; }
 /* The tap itself, which is the only feedback there is before the window
    arrives. Kept on the pressed element rather than a class, so nothing has to
    remember to take it off again. */
-.meal-open, .recipe-tile-summary, .shop-item, .settings-options button, .picker-row {
+.meal-open, .recipe-row, .shop-item, .settings-options button, .picker-row {
   transition: transform 120ms ease, background-color 140ms ease;
 }
-.meal-open:active, .recipe-tile-summary:active, .shop-item:active { transform: scale(.978); }
+.meal-open:active, .recipe-row:active, .shop-item:active { transform: scale(.978); }
 .settings-options button:active, .picker-row:active { background: var(--sunk); }
 
 /* Switching tabs cross-fades. It never slides: the three tabs are not a
@@ -490,11 +481,7 @@ textarea { resize: vertical; line-height: 1.5; }
    Both are native selects, so the phone opens its own picker and fourteen
    cuisines cost no height at all. A segmented control read better but wrapped
    to a second line on a 390px screen, and this header is already sticky. */
-.library-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 2px; }
-.pill-select { position: relative; display: inline-flex; min-width: 0; flex: 1 1 auto; align-items: center; }
-.pill-select select { min-height: 38px; width: 100%; padding: 0 32px 0 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink-2); font-size: .78rem; font-weight: 650; text-overflow: ellipsis; appearance: none; -webkit-appearance: none; cursor: pointer; }
 /* The chevron the native control no longer draws for us. */
-.pill-select::after { content: ''; position: absolute; right: 14px; width: 7px; height: 7px; border-right: 1.8px solid var(--muted); border-bottom: 1.8px solid var(--muted); transform: translateY(-2px) rotate(45deg); pointer-events: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .rail-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid var(--accent-tint-line, var(--line)); border-radius: 99px; background: var(--accent-soft, var(--surface)); color: var(--accent-ink, var(--ink-2)); font: inherit; font-size: .82rem; font-weight: 650; white-space: nowrap; cursor: pointer; transition: transform .12s ease, box-shadow .16s ease; }
@@ -511,7 +498,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .rail-chip.is-on i { opacity: .8; }
 
 /* Reading hierarchy and thumb-sized controls across all screens. */
-h1, h2, .recipe-tile-copy strong, .suggestion strong, .picker-row strong, .deleted-row strong {
+h1, h2, .recipe-row strong, .idea strong, .picker-row strong, .deleted-row strong {
   font-family: Georgia, 'Times New Roman', serif; font-weight: 400; overflow-wrap: anywhere;
 }
 .appbar-title h1 { font-size: 28px; line-height: 1.1; }
@@ -554,30 +541,8 @@ textarea { border-color: var(--line-strong); }
 .library-page { gap: 20px; }
 .library-head { padding-top: 4px; padding-bottom: 8px; }
 .library-head::after { display: none; }
-.library-tools { flex-wrap: nowrap; gap: 10px; margin-top: 10px; }
-.filters-button { min-height: 44px; padding: 0 12px; font-size: 14px; }
-.filters-button .count-pill { min-width: 20px; padding: 2px; }
-.pill-select { flex: 1; }
-.pill-select select { min-height: 44px; border-radius: 4px; border-color: var(--line-strong); padding-left: 10px; font-size: 14px; font-weight: 400; }
-.active-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.active-filters button { display: flex; gap: 8px; align-items: center; min-height: 44px; max-width: 100%; border: 1px solid var(--line-strong); border-radius: 4px; padding: 8px 10px; background: var(--brand-soft); color: var(--ink); font: inherit; font-size: 13px; text-align: left; }
-.active-filters svg { flex-shrink: 0; }
-.library-suggestions { display: grid; gap: 10px; }
 .result-count { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.suggestion { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 0; border-left: 3px solid var(--brand); border-radius: 4px; background: var(--brand-soft); text-align: left; cursor: pointer; }
-.suggestion.discovery { border-left-color: transparent; border-bottom: 1px solid var(--line); background: transparent; }
-.suggestion strong { display: block; font-size: 23px; line-height: 1.2; }
-.suggestion small { display: block; margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.5; }
-.suggestion svg { flex: 0 0 auto; color: var(--muted); }
 .library-results { margin-bottom: -12px; }
-.recipe-tile-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.recipe-tile { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
-.recipe-tile.expanded { background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
-.recipe-tile-summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 104px; padding: 18px 0; }
-.recipe-tile-copy { min-width: 0; }
-.recipe-tile-copy strong { font-size: 23px; line-height: 1.22; }
-.recipe-tile-summary > svg { flex-shrink: 0; color: var(--muted); }
-.recipe-tile-meta { justify-content: flex-start; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .recipe-state { margin-top: 6px; color: var(--brand-ink); font-size: 13px; line-height: 1.4; }
 /* A shopper needs every full dish name immediately under its ingredient. */
 .queue-chips { display: grid; gap: 0; }
@@ -621,9 +586,6 @@ textarea { border-color: var(--line-strong); }
   .app-shell { max-width: 1040px; padding-right: 28px; padding-left: 28px; }
   .appbar, .library-head { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; }
   .bottom-nav { max-width: 1040px; }
-  .recipe-tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-  .library-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .library-suggestions .section-heading { grid-column: 1 / -1; }
   .recipe-modal { width: 520px; }
   .meal-copy { padding: 20px 0; }
   .card-grid { column-gap: 32px; }
@@ -633,3 +595,70 @@ textarea { border-color: var(--line-strong); }
 .chip { max-width: 100%; padding: 0 0 0 12px; border-radius: 4px; overflow-wrap: anywhere; }
 .chip button { width: 44px; min-width: 44px; height: 44px; background: transparent; }
 .confirmation-message { font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+
+/* ── Library: search, one row of chips, compact rows ─────────────────────── */
+.search-clear { position: absolute; right: 2px; display: grid; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.search-field .search { padding-right: 44px; }
+.search::-webkit-search-cancel-button { display: none; }
+.filter-chips { display: flex; gap: 8px; margin: 10px -20px 0; padding: 0 20px 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.filter-chips::-webkit-scrollbar { display: none; }
+.filter-chips button { flex: 0 0 auto; min-height: 36px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 99px; background: transparent; color: var(--ink-2); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.filter-chips button span { margin-left: 3px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.filter-chips button.active { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.filter-chips button.active span { color: inherit; opacity: .75; }
+.recipe-list { display: grid; }
+.recipe-row { display: flex; width: 100%; min-height: 62px; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.recipe-row.expanded { background: var(--brand-soft); }
+.recipe-row-copy { min-width: 0; }
+.recipe-row strong { display: block; font-size: 18px; line-height: 1.25; }
+.recipe-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.recipe-row em { font-style: normal; }
+.recipe-row em.planned { color: var(--brand-ink); font-weight: 600; }
+.recipe-row > svg { flex: 0 0 auto; color: var(--muted); }
+@media (min-width: 640px) {
+  .filter-chips { margin: 10px -28px 0; padding: 0 28px 8px; }
+  .recipe-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+}
+
+/* ── Meniu: ideas ─────────────────────────────────────────────────────────── */
+.ideas { margin-top: 22px; }
+.ideas .section-heading h2 { margin: 0; }
+.ideas-list { display: flex; gap: 10px; margin: 10px -20px 0; padding: 0 20px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ideas-list::-webkit-scrollbar { display: none; }
+.idea { position: relative; flex: 0 0 min(78%, 300px); scroll-snap-align: start; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.idea[data-kind="overlap"] { border-color: var(--brand-line); }
+.idea-open { display: grid; width: 100%; height: 100%; align-content: start; gap: 6px; padding: 14px 44px 14px 14px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.idea-open small { color: var(--brand-ink); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.idea-open strong { font-size: 19px; line-height: 1.22; }
+.idea-open span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.idea-hide { position: absolute; top: 2px; right: 2px; display: grid; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+@media (min-width: 640px) {
+  .ideas-list { margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+}
+
+/* ── Sheets: every dialog rises from the bottom edge and drags back down ─── */
+.sheet-handle { display: none; }
+@media (max-width: 639px) {
+  .modal-backdrop, .detail-backdrop { padding: var(--modal-viewport-top, 0px) 0 var(--modal-keyboard-inset, 0px); place-items: end stretch; }
+  .modal, .recipe-modal { width: 100%; max-height: calc(var(--modal-viewport-height, 100dvh) - env(safe-area-inset-top) - 12px); border-radius: 16px 16px 0 0; }
+  .recipe-modal { height: calc(var(--modal-viewport-height, 100dvh) - env(safe-area-inset-top) - 12px); }
+  .recipe-modal > header { padding: 4px 20px 10px; }
+  .modal-body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .modal:has(.detail-actions) .modal-body { padding-bottom: 20px; }
+  .sheet-handle { display: block; flex: 0 0 auto; width: 100%; height: 22px; touch-action: none; cursor: grab; }
+  .sheet-handle::before { content: ''; display: block; width: 38px; height: 5px; margin: 9px auto 0; border-radius: 3px; background: var(--line-strong); opacity: .7; }
+  .modal > header { touch-action: none; padding-top: 4px; }
+}
+
+/* ── Tabs slide in from the side they were swiped from ──────────────────── */
+@keyframes tab-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes tab-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.tab-pane[data-from="right"] { animation: tab-from-right 200ms cubic-bezier(.2, .8, .3, 1) both; }
+.tab-pane[data-from="left"] { animation: tab-from-left 200ms cubic-bezier(.2, .8, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .tab-pane[data-from] { animation: none; } }
+.modal:focus { outline: none; }
+.ideas-list { scroll-padding-inline: 20px; }
+/* The tab slide must not widen the page while it runs. `clip`, not `hidden`,
+   so the shell does not become a scroll container and sticky bars keep
+   working. On the shell, not main: the sticky heads bleed into its padding. */
+.app-shell { overflow-x: clip; }

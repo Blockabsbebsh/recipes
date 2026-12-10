@@ -27,16 +27,6 @@ export function daysSinceCooked(value, now = new Date()) {
   return Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / 86400000)
 }
 
-/** Two explained choices. No product overlap, pantry assumptions or random scores. */
-export function suggestRecipes(entries, excludedIds = new Set(), now = new Date()) {
-  const eligible = entries.filter(entry => !entry.deleted_at && !excludedIds.has(entry.id))
-  const familiar = eligible.filter(entry => entry.lastCooked && daysSinceCooked(entry.lastCooked, now) >= 7)
-    .sort((a, b) => new Date(a.lastCooked) - new Date(b.lastCooked) || byTitle(a, b))[0]
-  const discovery = eligible.filter(entry => !entry.lastCooked).sort(byTitle)[0]
-  return [familiar && { entry: familiar, kind: 'familiar', days: daysSinceCooked(familiar.lastCooked, now) },
-    discovery && { entry: discovery, kind: 'discovery', days: null }].filter(Boolean)
-}
-
 /**
  * Order the entries.
  *

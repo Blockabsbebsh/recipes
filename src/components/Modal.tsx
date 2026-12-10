@@ -98,13 +98,52 @@ export function Modal({ title, onClose, wide = false, children, variant, header,
       window.scrollTo(0, scrollY)
     }
   }, [])
+  // Drag the handle or the header down to close, as a phone sheet does. The
+  // drag starts only after a few pixels, so taps on header buttons still work,
+  // and a drag that did move swallows the click it would end in.
+  const sheet = useRef<HTMLElement>(null)
+  const drag = useRef<{ y: number; t: number; dy: number; moved: boolean } | null>(null)
+  const justDragged = useRef(false)
+  const onDragStart = (event: React.PointerEvent) => {
+    if (window.innerWidth >= 640 || event.button !== 0) return
+    drag.current = { y: event.clientY, t: performance.now(), dy: 0, moved: false }
+  }
+  const onDragMove = (event: React.PointerEvent) => {
+    const state = drag.current, element = sheet.current
+    if (!state || !element) return
+    state.dy = Math.max(0, event.clientY - state.y)
+    if (!state.moved && state.dy < 6) return
+    if (!state.moved) { state.moved = true; (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId) }
+    element.style.transition = 'none'
+    element.style.transform = `translateY(${state.dy}px)`
+  }
+  const onDragEnd = () => {
+    const state = drag.current, element = sheet.current
+    drag.current = null
+    if (!state?.moved || !element) return
+    justDragged.current = true
+    window.setTimeout(() => { justDragged.current = false }, 0)
+    const speed = state.dy / Math.max(1, performance.now() - state.t)
+    element.style.transition = 'transform 180ms cubic-bezier(.2, .8, .3, 1)'
+    if (state.dy > Math.min(140, element.offsetHeight * .3) || speed > .7) {
+      element.style.transform = 'translateY(100%)'
+      window.setTimeout(() => closeRef.current(), 170)
+    } else {
+      element.style.transform = ''
+    }
+  }
+  const swallowDragClick = (event: React.MouseEvent) => {
+    if (justDragged.current) { event.stopPropagation(); event.preventDefault() }
+  }
+  const dragProps = { onPointerDown: onDragStart, onPointerMove: onDragMove, onPointerUp: onDragEnd, onPointerCancel: onDragEnd, onClickCapture: swallowDragClick }
+
   // Rendered into the body rather than in place. A modal opened from inside
   // another one would otherwise be a descendant of that modal's scroll
   // container, so focusing a field in the inner one scrolls the list behind
   // it; and the parent's backdrop-filter makes it the containing block for
   // anything fixed inside, which is not where a modal belongs.
   return createPortal(
-    <div ref={backdrop} className={`modal-backdrop ${variant === 'detail' ? 'detail-backdrop' : ''}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className={`modal ${wide ? 'wide-modal' : ''} ${variant === 'detail' ? 'recipe-modal' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}><header>{header ?? <><h2>{title}</h2><button className="icon-button" aria-label="Uždaryti" onClick={onClose}><CloseIcon size={18} /></button></>}</header><div className="modal-body">{children}</div>{footer}</section></div>,
+    <div ref={backdrop} className={`modal-backdrop ${variant === 'detail' ? 'detail-backdrop' : ''}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section ref={sheet} className={`modal ${wide ? 'wide-modal' : ''} ${variant === 'detail' ? 'recipe-modal' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}><div className="sheet-handle" aria-hidden="true" {...dragProps} /><header {...dragProps}>{header ?? <><h2>{title}</h2><button className="icon-button" aria-label="Uždaryti" onClick={onClose}><CloseIcon size={18} /></button></>}</header><div className="modal-body">{children}</div>{footer}</section></div>,
     document.body,
   )
 }

@@ -209,7 +209,7 @@ export async function layout(page, base) {
           for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
             const overflowX = getComputedStyle(node).overflowX
             if (overflowX === 'auto' || overflowX === 'scroll') return true
-            if (overflowX === 'hidden') return false
+            if (overflowX === 'hidden' && !(node instanceof SVGElement)) return false
           }
           return false
         }
@@ -674,7 +674,7 @@ export async function planning(page, base) {
   // closes it. Ask for it open rather than toggling and hoping.
   const openRecipe = async () => {
     await page.evaluate(() => {
-      const summary = document.querySelector('.recipe-tile-summary')
+      const summary = document.querySelector('.recipe-row')
       if (summary?.getAttribute('aria-expanded') !== 'true') summary?.click()
     })
     await page.waitForTimeout(500)
@@ -728,11 +728,11 @@ export async function planning(page, base) {
 
   // Deleted, and then not.
   await openTab(page, 1)
-  const inLibrary = await page.locator('.recipe-tile').count()
+  const inLibrary = await page.locator('.recipe-row').count()
   await openRecipe()
   await tap(page, '.detail-links button', 'Ištrinti')
   await page.waitForTimeout(800)
-  if (await page.locator('.recipe-tile').count() !== inLibrary - 1) findings.push('deleting a recipe did not take it out of the library')
+  if (await page.locator('.recipe-row').count() !== inLibrary - 1) findings.push('deleting a recipe did not take it out of the library')
   await tap(page, 'button[aria-label="Daugiau veiksmų"]')
   await tap(page, 'button[aria-label="Namų ūkio nustatymai"]')
   await tap(page, '.settings-options button', 'Ištrinti receptai')
@@ -742,7 +742,7 @@ export async function planning(page, base) {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
   await openTab(page, 1)
-  if (await page.locator('.recipe-tile').count() !== inLibrary) findings.push('restoring a recipe did not put it back in the library')
+  if (await page.locator('.recipe-row').count() !== inLibrary) findings.push('restoring a recipe did not put it back in the library')
   return findings
 }
 
@@ -932,11 +932,11 @@ export async function concurrent(page, base) {
   const chips = (who) => who.locator('.queue-chip').count()
   const chipNames = (who) => who.locator('.queue-chip span').allInnerTexts()
   const meals = (who) => who.locator('.meal-card').count()
-  const titleAt = (who, index) => who.locator('.recipe-tile-summary strong').nth(index).innerText()
+  const titleAt = (who, index) => who.locator('.recipe-row strong').nth(index).innerText()
   /** Open one library tile without closing whichever is already open. */
   const openRecipe = async (who, index = 0) => {
     await who.evaluate((i) => {
-      const summary = document.querySelectorAll('.recipe-tile-summary')[i]
+      const summary = document.querySelectorAll('.recipe-row')[i]
       if (summary?.getAttribute('aria-expanded') !== 'true') summary?.click()
     }, index)
     await who.waitForTimeout(400)
@@ -949,13 +949,12 @@ export async function concurrent(page, base) {
    * finds nothing however correct it looks.
    */
   const tapWithin = async (who, title, label) => {
-    const tileOf = (wanted) => [...document.querySelectorAll('.recipe-tile')]
+    const tileOf = (wanted) => [...document.querySelectorAll('.recipe-row')]
       .find((node) => node.querySelector('strong')?.textContent === wanted)
     const found = await who.evaluate(([wanted, source]) => {
       const tile = new Function(`return ${source}`)()(wanted)
       if (!tile) return false
-      const summary = tile.querySelector('.recipe-tile-summary')
-      if (summary?.getAttribute('aria-expanded') !== 'true') summary.click()
+      if (!tile.classList.contains('expanded')) tile.click()
       return true
     }, [title, tileOf.toString()])
     if (!found) return false
@@ -1149,7 +1148,7 @@ export async function shapes(page, base) {
       for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
         const overflowX = getComputedStyle(node).overflowX
         if (overflowX === 'auto' || overflowX === 'scroll') return true
-        if (overflowX === 'hidden') return false
+        if (overflowX === 'hidden' && !(node instanceof SVGElement)) return false
       }
       return false
     }
@@ -1308,7 +1307,7 @@ export async function shopticks(page, base) {
   for (const index of [0, 1]) {
     await openTab(page, 1)
     await page.evaluate((i) => {
-      const summary = document.querySelectorAll('.recipe-tile-summary')[i]
+      const summary = document.querySelectorAll('.recipe-row')[i]
       if (summary?.getAttribute('aria-expanded') !== 'true') summary?.click()
     }, index)
     await page.waitForTimeout(600)
@@ -1379,7 +1378,7 @@ export async function ingredients(page, base) {
 
   await signIn(page, base)
   await openTab(page, 1)
-  await page.evaluate(() => document.querySelector('.recipe-tile-summary')?.click())
+  await page.evaluate(() => document.querySelector('.recipe-row')?.click())
   await page.waitForSelector('.recipe-modal')
   await tap(page, '.recipe-modal button[aria-label="Recepto veiksmai"]')
   await tap(page, '.action-menu-panel button', 'Redaguoti')
@@ -1412,7 +1411,7 @@ export async function ingredients(page, base) {
     }
   }
   await openTab(page, 1)
-  await tap(page, '.recipe-tile-summary', title)
+  await tap(page, '.recipe-row', title)
   const saved = await page.locator('.detail-products').allTextContents()
   if (!saved.some((text) => text.includes(ingredient))) findings.push('the new ingredient did not persist on the saved recipe')
   return findings

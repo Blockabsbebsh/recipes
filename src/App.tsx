@@ -20,6 +20,7 @@ import { SECTION_LABELS, SECTION_ORDER } from './lib/sections'
 import { groupAccent, sectionAccent } from './lib/palette'
 import { clearTicks, readTicks, shoppingProgress, ticksKey, toggleTick, writeTicks } from './lib/shoppingTicks'
 import { LibraryView } from './components/LibraryView'
+import { IdeasCard } from './components/IdeasCard'
 import { ActionMenu } from './components/ActionMenu'
 import { RecipeEditor } from './components/RecipeEditor'
 import { ImportDialog } from './components/ImportDialog'
@@ -39,6 +40,8 @@ const SECTION_BARBORA_URLS = Object.fromEntries(
 ) as Partial<Record<IngredientSection, string>>
 
 /** The window's third tag: when this was last made, already phrased. */
+const TAB_ORDER: Tab[] = ['current', 'library', 'shop']
+
 function cookedLabel(dateValue: string | null) {
   return dateValue ? `Gaminta ${formatRelative(dateValue).toLocaleLowerCase('lt')}` : 'Gaminimas dar nepažymėtas'
 }
@@ -91,6 +94,25 @@ function App() {
   // tab. Reading the tab alone costs one synchronous lookup, and the record
   // corrects it a moment later in the rare case they disagree.
   const [tab, setTab] = useState<Tab>(() => lastTab() ?? 'current')
+  const [tabFrom, setTabFrom] = useState<'left' | 'right' | null>(null)
+  // A sideways swipe across the page moves one tab, as in a native tab bar.
+  // Swipes that start in something that scrolls sideways itself are theirs.
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
+  const onSwipeStart = (event: React.TouchEvent) => {
+    const target = event.target as HTMLElement
+    swipe.current = event.touches.length === 1 && !target.closest('.filter-chips, .ideas-list, .queue-chips, input, textarea, select')
+      ? { x: event.touches[0].clientX, y: event.touches[0].clientY, t: Date.now() } : null
+  }
+  const onSwipeEnd = (event: React.TouchEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const dx = event.changedTouches[0].clientX - start.x
+    const dy = event.changedTouches[0].clientY - start.y
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * .5 || Date.now() - start.t > 600) return
+    const next = TAB_ORDER[TAB_ORDER.indexOf(tabRef.current) + (dx < 0 ? 1 : -1)]
+    if (next) changeTab(next)
+  }
   const [libraryExpanded, setLibraryExpanded] = useState<string | null>(null)
   const [viewStateReady, setViewStateReady] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -263,6 +285,8 @@ function App() {
   }
 
   function changeTab(nextTab: Tab) {
+    if (nextTab === tabRef.current) return
+    setTabFrom(TAB_ORDER.indexOf(nextTab) > TAB_ORDER.indexOf(tabRef.current) ? 'right' : 'left')
     captureScroll('tab')
     tabRef.current = nextTab
     setTab(nextTab)
@@ -779,14 +803,14 @@ function App() {
         </div>
       </header>
 
-      <main>
+      <main onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
         {error && <Banner tone="error" onClose={() => setError(null)}>{error}</Banner>}
         {message && <Banner onClose={() => setMessage(null)}>{message}</Banner>}
 
         {/* Keyed by tab so a switch is a new element and the cross-fade runs.
             The views are already unmounted when their tab is not showing, so
             the key costs no state that was not being thrown away anyway. */}
-        <div className="tab-pane" key={tab}>
+        <div className="tab-pane" key={tab} data-from={tabFrom ?? undefined}>
         {tab === 'current' && (
           <CurrentView
             entries={readyEntries}
@@ -795,13 +819,13 @@ function App() {
             onOpen={(entry) => setOpenMeal(entry)}
             onQueue={(recipe) => void planRecipe(recipe, 'queue')}
             onAdd={() => setPickerOpen(true)}
+            ideas={<IdeasCard householdId={household.id} recipes={activeRecipes} roster={roster} queue={queue} vocabulary={vocabulary} onOpen={(recipe) => changeExpandedRecipe(recipe.id)} />}
           />
         )}
         {tab === 'library' && (
           <LibraryView
             recipes={activeRecipes}
             categories={recipeCategories}
-            cuisines={recipeCuisines}
             lastCooked={lastCooked}
             expanded={libraryExpanded}
             onExpandedChange={changeExpandedRecipe}
@@ -1063,7 +1087,8 @@ function HouseholdSetup({ loading, error, onCreate, onJoin }: {
   )
 }
 
-function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd }: {
+function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd, ideas }: {
+  ideas: ReactNode
   entries: RosterEntry[]
   recent: RosterEntry[]
   recipeById: Map<string, Recipe>
@@ -1100,6 +1125,7 @@ function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd }: {
           })}
         </section>
       )}
+      {ideas}
       {recent.length > 0 && (
         <section className="recent-section">
           <div className="section-heading"><div><p className="eyebrow">Pastarosios 5 dienos</p><h2>Neseniai gaminta</h2></div></div>
@@ -1181,7 +1207,7 @@ function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTick
                           <ChevronIcon size={16} />
                         </button>
                       </div>
-                      <div className="ingredient-recipe-tags">{[...item.recipes].map((title) => <span key={title}>{title}</span>)}</div>
+                      {queue.length > 1 && <div className="ingredient-recipe-tags">{[...item.recipes].map((title) => <span key={title}>{title}</span>)}</div>}
                     </li>
                   ))}
                 </ul>
