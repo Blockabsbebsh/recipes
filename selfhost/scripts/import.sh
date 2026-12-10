@@ -22,8 +22,13 @@ export PGURL=$SUPABASE_DB_URL
 umask 077; mkdir -p cutover; chmod 700 cutover
 remote() { docker compose exec -T -e PGURL db sh -c "$1"; }
 local_() { docker compose exec -T db sh -c "$1"; }
-# Strips what differs between any two servers but not between the schemas.
-norm() { grep -vE '^(--|SET |SELECT pg_catalog|\\(un)?restrict )' | sed '/^$/d'; }
+# Strips what differs between any two servers but not between the schemas:
+# settings, comments, and layout (functions applied through the dashboard lose
+# their comments and line breaks). One statement per line, for a readable diff.
+norm() {
+  grep -vE '^(SET |SELECT pg_catalog|\\(un)?restrict )' | sed 's/--.*$//' \
+    | tr -s ' \t\n' ' ' | sed 's/ *\([(),;]\) */\1/g; s/;/;\n/g'
+}
 
 echo "comparing schemas"
 schema='pg_dump --schema-only --no-owner --no-privileges -n public -n private'
