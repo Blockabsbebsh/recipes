@@ -991,8 +991,9 @@ function Unreachable({ detail, onRetry }: { detail: string | null; onRetry: () =
   )
 }
 
+// Sign-in only: accounts are made on the server (signups are off), and the
+// household is two people who already have theirs.
 function AuthScreen() {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -1002,15 +1003,8 @@ function AuthScreen() {
     event.preventDefault()
     setLoading(true)
     setNotice(null)
-    const result = mode === 'signin'
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` },
-        })
+    const result = await supabase.auth.signInWithPassword({ email, password })
     if (result.error) setNotice(result.error.message)
-    else if (mode === 'signup' && !result.data.session) setNotice('Patvirtinkite paskyrą el. paštu, tada grįžkite ir prisijunkite.')
     setLoading(false)
   }
 
@@ -1021,15 +1015,11 @@ function AuthScreen() {
         <p className="eyebrow">Bendra virtuvė</p>
         <h1>Ką gaminsime?</h1>
         <p className="lead">Saugokite mėgstamus receptus, suplanuokite valgius ir apsipirkite pagal vieną tvarkingą sąrašą.</p>
-        <div className="segmented">
-          <button className={mode === 'signin' ? 'active' : ''} onClick={() => setMode('signin')}>Prisijungti</button>
-          <button className={mode === 'signup' ? 'active' : ''} onClick={() => setMode('signup')}>Kurti paskyrą</button>
-        </div>
         <form onSubmit={submit} className="form-stack">
           <label>El. paštas<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-          <label>Slaptažodis<input type="password" minLength={8} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+          <label>Slaptažodis<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           {notice && <p className="form-notice">{notice}</p>}
-          <button className="button primary wide" disabled={loading}>{loading ? 'Akimirką…' : mode === 'signin' ? 'Prisijungti' : 'Kurti paskyrą'}</button>
+          <button className="button primary wide" disabled={loading}>{loading ? 'Akimirką…' : 'Prisijungti'}</button>
         </form>
       </section>
     </div>
