@@ -4,8 +4,9 @@ A shared, mobile-first recipe library, current meal roster, and deliberately sim
 
 ## What works
 
-- Separate email/password accounts sharing one household through an invite code
-- Recipe library filtered by a dish-type rail, each card tinted by its type, opening into a read-only recipe window
+- Separate email/password accounts sharing one household through an invite code (sign-in only in the app; accounts are made on the server)
+- Recipe library as compact rows, filtered by one folding panel (Neišbandyti or a dish type), opening into a read-only recipe window
+- Meal ideas at the top of the library — one that uses fresh ingredients already in the basket, one dish type missing from the plan, one never tried — and one basket suggestion with a quick add
 - Importer that reads both a checklist and a recipe written over several lines, with editable previews, dish type and cuisine chosen per recipe, and case/quantity-tolerant ingredient matching
 - Current recipes with Cooked/Skipped actions and a 30-second Undo
 - Recently cooked section for the last five days and per-recipe last-cooked dates
@@ -22,7 +23,7 @@ A shared, mobile-first recipe library, current meal roster, and deliberately sim
 - Lithuanian interface copy and metadata
 - Automatic dish-type and cuisine classification with manual editing, and new dish types or cuisines added from the editor, the importer, or settings
 - Library search across recipe names, ingredients, dish types, and cuisines
-- Library sorted by dish type or by longest-since-cooked, filtered by a dish-type rail and a cuisine select
+- Dialogs as bottom sheets that drag down to close, and a sideways swipe to change tab
 - Household ingredient, recipe-category and cuisine management from the settings menu
 
 The colours, why they are what they are, and the one loose end in the typography are in [`docs/app-behaviour.md`](docs/app-behaviour.md#colour).

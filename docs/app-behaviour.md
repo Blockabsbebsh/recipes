@@ -6,7 +6,7 @@ keep it learnt: see [`scripts/harness/README.md`](../scripts/harness/README.md).
 
 ## Where the code lives
 
-`App.tsx` holds the wiring and the four tab views. Everything with a rule in it
+`App.tsx` holds the wiring and the three tab views. Everything with a rule in it
 lives somewhere it can be read on its own — and, for the pure parts, tested
 without a browser.
 
@@ -22,6 +22,7 @@ without a browser.
 | `src/lib/debugFlags.js` | the things that are in the app for us rather than for the household |
 | `src/lib/shoppingTicks.js` | what is already in the trolley, and why it is not in the database |
 | `src/lib/library.js` | what the library shows and in what order, as plain objects |
+| `src/lib/ideas.js` | the meal ideas and the reason each one gives (`IdeasCard` draws them) |
 | `src/hooks/useHouseholdData.ts` | the five reads, the realtime subscription, and the coalescing refresh |
 | `src/hooks/useRecipeWriting.ts` | saving, importing, deleting and restoring recipes |
 | `src/hooks/usePlanning.ts` | the week: basket, shop, cooked, undone |
@@ -382,51 +383,72 @@ that reason, and `shopticks` reloads mid-shop to keep it that way.
 ## Movement
 
 Nothing in the app moved: a tapped card swapped to its open state in one
-frame, which reads as a redraw rather than as a response. What there is now
-is four transitions at the bottom of `styles.css` — the window arriving, the
-tap that precedes it, the tab cross-fade, and the tick — and two rules that
-govern all of them.
+frame, which reads as a redraw rather than as a response. Now there are the
+window arriving, the tap that precedes it, the tab slide, the tick, and the
+sheet following a finger — and two rules that govern all of them.
 
-Everything is on `transform` and `opacity`, which the compositor can do
-without laying the page out again; a phone mid-scroll has nothing spare. And
-**nothing animates a height**, for the reason in the section above.
+Everything is on `transform`, `translate` and `opacity`, which the compositor
+can do without laying the page out again; a phone mid-scroll has nothing
+spare. And **nothing animates a height**, for the reason in the section above.
 
-Tabs cross-fade rather than slide. Three tabs are not a sequence, and sliding
-invents a left and a right that mean nothing.
+Tabs slide in from the side you went towards (swipe, or the tab bar), so a
+swipe and its result agree. The shell clips sideways overflow (`overflow-x:
+clip`, not `hidden`, so sticky bars keep working): without it the slide made
+the page briefly wider than the phone, and mobile browsers widen the layout
+viewport to fit.
 
-`prefers-reduced-motion` turns all of it off, and that block now covers
-`animation` as well as `transition` — it did not, which would have left every
-new keyframe running for the people who asked for none.
+On phones every dialog is a bottom sheet. Pull it down from the handle, the
+header, or the content once it is scrolled to the top; past about a third of
+its height, or with a quick flick, it closes, otherwise it springs back. Two
+details make it work: it listens to touch events with a non-passive
+`touchmove`, the only way to stop the browser scrolling while the sheet
+follows the finger; and it moves through `translate`, not `transform`, because
+the opening animation holds `transform` and an animated property ignores
+inline styles. The first version used `transform` and the sheet never moved.
 
-## The library filters rather than groups
+`prefers-reduced-motion` turns all of it off, and that block covers
+`animation` as well as `transition`.
 
-Every dish type used to be a card of its own with a heading and a count, and
-the recipes lived inside it. That was a whole level of nesting to say
-something the tint on each card now says by itself, and on a phone it meant
-scrolling past a heading every four recipes.
+## The library: search, then one folding filter
 
-The dish types are a rail across the top instead. Tapping one filters; tapping
-it again clears. The rail scrolls sideways on purpose — this household's list
-of dish types has no ceiling, and wrapping it to three rows would push the
-recipes off the screen in order to describe them.
+The search is what the household actually uses — it matches names,
+ingredients, dish types and cuisines however they are typed — so it leads.
+Under it is one button naming the current choice ("Visi receptai 63",
+"Sriubos 11"). Tapping it unfolds the choices, wrapped over a few lines;
+picking one applies it and folds the panel; × beside the button clears it.
 
-Two rules keep the rail honest. It counts what the *search* left, so a chip
-never offers a number it cannot then show; and a chip whose dish type the
-search has emptied stops being a filter, so you cannot end up looking at an
-empty library with no way to see why.
+One choice at a time: `Neišbandyti` (never cooked) or a dish type. Earlier
+versions had a sideways rail plus a cuisine select plus three sort orders,
+and none of it got used: two axes at once is more to hold in your head than
+the list is worth, and no ordering makes a hundred recipes short. Cuisines
+are left to the search ("italų", "korėj").
 
-The filter is not remembered between visits. A filter you cannot see the top
-of is a library that has silently lost half its recipes. The search and the
-rail are sticky for the same reason: in a library this long, a filter you have
-to scroll back up to reach is a filter you stop using.
+The counts are what the search left, and a choice the search has emptied
+stops filtering rather than showing an empty library. Nothing is remembered
+between visits. Rows are compact (about 62 px) and sorted by name.
 
-The grid is **sorted by dish type**, in the order the rail lists, then by name
-inside each type. That is one change doing two jobs. Sixty-five recipes in
-whatever order the database returned them become sixty-five recipes in the
-order of the chips above them, so a chip is a place on the page as well as a
-filter. And the tints arrive in bands rather than as confetti — which is what
-had made a deliberate palette read as a random one. The colours were never the
-problem; the ordering was.
+## Meal ideas
+
+`src/lib/ideas.js` picks three, each with a reason you can check by looking:
+
+- **Tinka prie krepšelio**: shares the most *fresh* ingredients (produce,
+  dairy alternatives, frozen, bakery — not salt or soy sauce) with what is
+  in the basket. The menu does not count; its food is already bought.
+- **Kas nors kito**: a dish type nothing planned has (never `Kita`).
+- **Naujiena**: never cooked.
+- **Mėgstamas** fills a slot the others leave empty: cooked twice or more,
+  not in three weeks.
+
+No learned scores: two people cook a few times a week and most recipes have
+never been made, so history says little. Planned recipes and anything cooked
+in the last fortnight are skipped. Picks among equals are shuffled by a seed
+of the day plus taps on "Kitos", so the ideas change daily, hold still within
+a day, and match on both phones. × hides one for a week on that phone only
+(`recipes:ideas-hidden:v1:<household>` in localStorage).
+
+They sit at the top of the library, hidden while searching or filtering. The
+basket shows just the first kind, with a + to add it. They used to be on
+Meniu, which was the wrong place: everything there is already bought.
 
 Dish types also gave up the two coldest accents. Indigo and slate belong to
 the shop, where an aisle's colour has a job and dairy is meant to be blue; the
@@ -436,8 +458,9 @@ ship in, so no two bands that touch are the same colour — `palette.test.mjs`
 fails if a later edit breaks that.
 
 This also meant teaching the `layout` and `shapes` scenarios the difference
-between content off the edge and content further along a rail: both now walk
-up from an offending element and ask whether an ancestor scrolls sideways.
+between content off the edge and content further along a rail (the ideas row
+is one): both walk up from an offending element and ask whether an ancestor
+scrolls sideways. An SVG's own `overflow: hidden` does not count as a stop.
 Both were re-run against a 140vw card afterwards, and both still catch it.
 
 ## The icons are drawn
@@ -473,39 +496,6 @@ underneath — two cards to a screen. All of that is what the window it opens is
 
 It is the title, one row with the two tags, and a single line of ingredients
 cut off where it runs out of room. Four fit where two did.
-
-## Two questions the library can answer
-
-Sorting by dish type answers "where is the one I am thinking of". The other
-order answers the question a planner is actually for — "what have we not had
-in a while" — and the app has always known: every cooked meal leaves a dated
-row behind for ever, and nothing prunes `roster_entries`. It was simply never
-asked.
-
-**Seniausiai gaminti** is longest-since-cooked first, and a recipe never
-cooked counts as longest of all: it has been waiting since the day it was
-written down, and those are the ones you meant to make. Ties break on the
-title in both orders, so the list never depends on which row the database
-returned first — two people on two phones see the same library.
-
-Cuisine is the second filter. It is a select rather than a second rail:
-fourteen more chips would be another forty pixels of a header that is already
-sticky, in order to narrow a list the first rail has usually narrowed already.
-
-Both axes are counted **against everything filtered except themselves**, which
-is the rule that makes a faceted filter honest. A dish-type chip has to say
-what choosing it would show, so it is counted after the cuisine filter and
-before its own — count it after its own and every chip but the chosen one
-reads zero, which is both useless and alarming.
-
-Neither filter is remembered between visits, for the reason the dish rail
-never was. The sort is not remembered either, which is a smaller loss and
-keeps the two consistent.
-
-`src/lib/library.js` holds all of it as pure functions over plain objects, so
-the ordering can be read and tested without a browser — including the one that
-matters most and is easiest to break: that neither order depends on the order
-the rows arrived in.
 
 ## One bar, and it stays
 
