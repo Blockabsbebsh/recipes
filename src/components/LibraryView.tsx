@@ -3,7 +3,7 @@ import { cuisineFor, dishTypeFor, recipeTagNames } from '../lib/categories'
 import { normalizeTitle } from '../lib/parser'
 import { daysSinceCooked, facetCounts, orderLibrary } from '../lib/library'
 import type { Recipe } from '../lib/types'
-import { ChevronIcon, CloseIcon, SearchIcon } from './icons'
+import { ChevronIcon, CloseIcon, FilterIcon, SearchIcon } from './icons'
 
 function useCalendarDay() {
   const [day, setDay] = useState(() => new Date().toDateString())
@@ -30,13 +30,15 @@ const UNTRIED = '__untried'
  * "Neišbandyti". Cuisines are left to the search, which already matches them
  * ("italų", "korėj"), so there is no second axis to keep in your head.
  */
-export function LibraryView({ recipes, categories, lastCooked, expanded, onExpandedChange, onAdd, readyIds, queuedIds }: {
+export function LibraryView({ recipes, categories, lastCooked, expanded, onExpandedChange, onAdd, readyIds, queuedIds, ideas }: {
+  ideas: React.ReactNode
   recipes: Recipe[]; categories: string[]; lastCooked: (id: string) => string | null
   expanded: string | null; onExpandedChange: (id: string | null) => void; onAdd: () => void
   readyIds: Set<string>; queuedIds: Set<string>
 }) {
   const [search, setSearch] = useState('')
   const [chip, setChip] = useState<string | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const day = useCalendarDay()
   const needle = normalizeTitle(search)
   const entries = useMemo(() => recipes.map(recipe => ({ recipe, id: recipe.id, title: recipe.title,
@@ -55,12 +57,19 @@ export function LibraryView({ recipes, categories, lastCooked, expanded, onExpan
     <div className="library-head">
       <div className="search-field"><SearchIcon size={20} /><input className="search" type="search" aria-label="Ieškoti receptų ar produktų" placeholder="Receptas, produktas, virtuvė…" value={search} onChange={event => setSearch(event.target.value)} />
         {search && <button className="search-clear" aria-label="Išvalyti paiešką" onClick={() => setSearch('')}><CloseIcon size={16} /></button>}</div>
-      <div className="filter-chips" role="group" aria-label="Rodyti">
-        <button className={!active ? 'active' : ''} aria-pressed={!active} onClick={() => setChip(null)}>Visi <span>{matches.length}</span></button>
-        {chips.map(option => <button key={option.name} className={active === option.name ? 'active' : ''} aria-pressed={active === option.name}
-          onClick={() => setChip(active === option.name ? null : option.name)}>{option.label} <span>{option.count}</span></button>)}
+      <div className="filter-bar">
+        <button className={`filter-toggle ${filtersOpen ? 'open' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+          <FilterIcon size={17} /> {active ? chips.find(option => option.name === active)?.label : 'Visi receptai'} <span>{shown.length}</span>
+        </button>
+        {active && <button className="filter-clear" aria-label="Rodyti visus" onClick={() => setChip(null)}><CloseIcon size={16} /></button>}
       </div>
+      {filtersOpen && <div className="filter-chips" role="group" aria-label="Rodyti">
+        <button className={!active ? 'active' : ''} aria-pressed={!active} onClick={() => { setChip(null); setFiltersOpen(false) }}>Visi <span>{matches.length}</span></button>
+        {chips.map(option => <button key={option.name} className={active === option.name ? 'active' : ''} aria-pressed={active === option.name}
+          onClick={() => { setChip(active === option.name ? null : option.name); setFiltersOpen(false) }}>{option.label} <span>{option.count}</span></button>)}
+      </div>}
     </div>
+    {!needle && !active && ideas}
     {shown.length === 0 ? <div className="empty-state"><h2>{recipes.length ? 'Nieko nerasta' : 'Receptų nėra'}</h2><p>{recipes.length ? 'Pabandykite kitą paiešką.' : 'Pridėkite pirmą receptą arba importuokite turimą sąrašą.'}</p>{!recipes.length && <button className="button primary" onClick={onAdd}>Pridėti receptą</button>}</div> :
       <div className="recipe-list">{shown.map(entry => {
         const days = entry.lastCooked ? daysSinceCooked(entry.lastCooked, today) : null

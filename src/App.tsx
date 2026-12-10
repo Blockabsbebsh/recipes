@@ -819,7 +819,6 @@ function App() {
             onOpen={(entry) => setOpenMeal(entry)}
             onQueue={(recipe) => void planRecipe(recipe, 'queue')}
             onAdd={() => setPickerOpen(true)}
-            ideas={<IdeasCard householdId={household.id} recipes={activeRecipes} roster={roster} queue={queue} vocabulary={vocabulary} onOpen={(recipe) => changeExpandedRecipe(recipe.id)} />}
           />
         )}
         {tab === 'library' && (
@@ -830,6 +829,7 @@ function App() {
             expanded={libraryExpanded}
             onExpandedChange={changeExpandedRecipe}
             onAdd={() => setEditor({ destination: 'library' })}
+            ideas={<IdeasCard householdId={household.id} recipes={activeRecipes} roster={roster} queue={queue} vocabulary={vocabulary} onOpen={(recipe) => changeExpandedRecipe(recipe.id)} />}
             readyIds={new Set(readyEntries.map(entry => entry.recipe_id))}
             queuedIds={new Set(queue.map(entry => entry.recipe_id))}
           />
@@ -847,6 +847,7 @@ function App() {
             onRemove={(entry) => void removeFromQueue(entry)}
             onComplete={() => { void completeShopping().then(completed => { if (completed) { if (ticksStoreKey) clearTicks(ticksStoreKey); setTicked(new Set()) } }) }}
             onInspect={(item) => setInspecting({ item: item.item, href: item.href })}
+            suggestion={<IdeasCard variant="basket" householdId={household.id} recipes={activeRecipes} roster={roster} queue={queue} vocabulary={vocabulary} onOpen={(recipe) => changeExpandedRecipe(recipe.id)} onQueue={(recipe) => void planRecipe(recipe, 'queue')} />}
           />
         )}
         </div>
@@ -1087,8 +1088,7 @@ function HouseholdSetup({ loading, error, onCreate, onJoin }: {
   )
 }
 
-function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd, ideas }: {
-  ideas: ReactNode
+function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd }: {
   entries: RosterEntry[]
   recent: RosterEntry[]
   recipeById: Map<string, Recipe>
@@ -1125,7 +1125,6 @@ function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd, idea
           })}
         </section>
       )}
-      {ideas}
       {recent.length > 0 && (
         <section className="recent-section">
           <div className="section-heading"><div><p className="eyebrow">Pastarosios 5 dienos</p><h2>Neseniai gaminta</h2></div></div>
@@ -1147,7 +1146,8 @@ function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd, idea
   )
 }
 
-function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTicked, loading, onAdd, onRemove, onComplete, onInspect }: {
+function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTicked, loading, onAdd, onRemove, onComplete, onInspect, suggestion }: {
+  suggestion: ReactNode
   queue: QueueEntry[]
   recipeById: Map<string, Recipe>
   sections: { section: IngredientSection; items: { item: string; href: string | null; recipes: Set<string> }[] }[]
@@ -1173,6 +1173,7 @@ function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTick
               return <div className="queue-chip" key={entry.id}><span>{recipe.title}</span><button aria-label={`Pašalinti „${recipe.title}“`} onClick={() => onRemove(entry)}><CloseIcon size={14} strokeWidth={2.2} /></button></div>
             })}
           </div>
+          {suggestion}
           <section className="shopping-card">
             <div className="section-heading"><h2>Pirkinių sąrašas</h2><span className="count-pill">{progress.ticked} / {count}</span></div>
             {count > 0 && (

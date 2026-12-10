@@ -3,7 +3,7 @@ import { dishTypeFor } from '../lib/categories'
 import { FRESH_SECTIONS, pickIdeas } from '../lib/ideas'
 import type { IdeaKind } from '../lib/ideas'
 import type { QueueEntry, Recipe, RosterEntry, VocabularyIngredient } from '../lib/types'
-import { CloseIcon } from './icons'
+import { CloseIcon, PlusIcon } from './icons'
 
 const HIDE_DAYS = 7
 const hiddenKey = (householdId: string) => `recipes:ideas-hidden:v1:${householdId}`
@@ -23,8 +23,13 @@ const KIND_LABEL: Record<IdeaKind, string> = {
   any: 'Idėja',
 }
 
-/** Three ideas above the fold of Meniu; tapping one opens the recipe. */
-export function IdeasCard({ householdId, recipes, roster, queue, vocabulary, onOpen }: {
+/**
+ * Three ideas at the top of Receptai, or — in the basket — the one recipe
+ * that shares the most fresh ingredients with it, with a quick add.
+ */
+export function IdeasCard({ variant = 'cards', householdId, recipes, roster, queue, vocabulary, onOpen, onQueue }: {
+  variant?: 'cards' | 'basket'
+  onQueue?: (recipe: Recipe) => void
   householdId: string
   recipes: Recipe[]
   roster: RosterEntry[]
@@ -46,10 +51,10 @@ export function IdeasCard({ householdId, recipes, roster, queue, vocabulary, onO
     const fresh = new Map(vocabulary.filter(item => FRESH_SECTIONS.has(item.section)).map(item => [item.id, item.name]))
     const plannedIds = new Set([...roster.filter(entry => entry.status === 'ready').map(entry => entry.recipe_id), ...queue.map(entry => entry.recipe_id)])
     const plannedRecipes = [...plannedIds].map(id => byId.get(id)).filter((recipe): recipe is Recipe => !!recipe)
-    // Only the basket's ingredients are still to be bought; the menu's are
-    // already in the kitchen, but using those up is the same good idea.
+    // Only what is still to be bought: the menu's ingredients are already
+    // in the kitchen, and the label says "Tinka prie krepšelio".
     const freshIngredients = new Map<string, string>()
-    for (const recipe of plannedRecipes) for (const item of recipe.recipe_ingredients) {
+    for (const entry of queue) for (const item of byId.get(entry.recipe_id)?.recipe_ingredients ?? []) {
       const name = fresh.get(item.ingredient_id)
       if (name) freshIngredients.set(item.ingredient_id, name)
     }
@@ -70,6 +75,21 @@ export function IdeasCard({ householdId, recipes, roster, queue, vocabulary, onO
     try { localStorage.setItem(hiddenKey(householdId), JSON.stringify(next)) } catch { /* private mode */ }
   }
 
+  if (variant === 'basket') {
+    const idea = ideas.find(item => item.kind === 'overlap')
+    if (!idea) return null
+    return (
+      <div className="basket-idea">
+        <button className="basket-idea-open" onClick={() => onOpen(idea.entry.recipe)}>
+          <small>Tinka prie krepšelio</small>
+          <strong>{idea.entry.title}</strong>
+          <span>{idea.reason}</span>
+        </button>
+        <button className="basket-idea-add" aria-label={`Į krepšelį: „${idea.entry.title}“`} onClick={() => onQueue?.(idea.entry.recipe)}><PlusIcon size={18} /></button>
+        <button className="basket-idea-hide" aria-label={`Ne dabar: „${idea.entry.title}“`} onClick={() => hide(idea.entry.id)}><CloseIcon size={16} /></button>
+      </div>
+    )
+  }
   if (ideas.length === 0) return null
   return (
     <section className="ideas" aria-label="Idėjos">
