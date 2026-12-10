@@ -11,8 +11,7 @@
 # 700, git-ignored. Delete it once the move is settled.
 #
 # Steps: compare the hosted schema with the migrations applied here and stop if
-# they differ (FORCE=1 to go on anyway); dump; load everything in one
-# transaction, replacing what is here; compare row counts.
+# they differ (FORCE=1 to go on anyway); dump; scripts/load.sh; compare row counts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${SUPABASE_DB_URL:-}" ]; then
@@ -43,18 +42,7 @@ echo "dumping"
 remote 'pg_dump --data-only --no-owner --no-privileges -t auth.users -t auth.identities "$PGURL"' > cutover/auth.sql
 remote 'pg_dump --data-only --no-owner --no-privileges -n public -n private "$PGURL"' > cutover/app.sql
 
-echo "loading"
-{
-  echo "set session_replication_role = replica;"  # no triggers: rows arrive as they were
-  echo "do \$\$ declare t text; begin
-    for t in select format('%I.%I', schemaname, tablename) from pg_tables
-             where schemaname in ('public', 'private') loop
-      execute 'truncate ' || t || ' cascade';
-    end loop; end \$\$;"
-  echo "delete from auth.identities; delete from auth.users;"
-  grep -vE '^\\(un)?restrict ' cutover/auth.sql
-  grep -vE '^\\(un)?restrict ' cutover/app.sql
-} | docker compose exec -T db psql -X -q -v ON_ERROR_STOP=1 --single-transaction -U supabase_admin -d postgres >/dev/null
+scripts/load.sh
 
 echo "row counts (hosted / here)"
 counts="select string_agg(format('%s %s', t, (xpath('/row/n/text()',

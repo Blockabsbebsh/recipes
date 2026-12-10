@@ -42,7 +42,7 @@ New sign-ups are disabled in the Supabase dashboard, which is why a public publi
 
 ## Self-hosting
 
-[`selfhost/`](selfhost/README.md) runs the app and the parts of Supabase it uses (Postgres, Auth, PostgREST, Realtime, the Barbora function) on a home server behind Tailscale, with the steps for moving the data over. The app code is the same; only the build points at a different origin.
+[`selfhost/`](selfhost/README.md) runs the app on a home server behind Tailscale with as little backend as it needs: plain Postgres, GoTrue and PostgREST, plus one small service for live updates and the Barbora function, about 100 MB in all. The app code is the same; the build points at its own origin and listens for changes over Server-Sent Events.
 
 ## Testing
 

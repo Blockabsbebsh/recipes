@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { watchHousehold } from '../lib/live'
 import type { Household, HouseholdTag, QueueEntry, Recipe, RosterEntry, VocabularyIngredient } from '../lib/types'
 
 /**
@@ -90,18 +91,10 @@ export function useHouseholdData(household: Household | null, onError: (message:
       window.clearTimeout(timer)
       timer = window.setTimeout(() => void reload(), 180)
     }
-    const channel = supabase.channel(`household:${household.id}`)
-    ;['recipes', 'recipe_ingredients', 'recipe_tags', 'tags', 'roster_entries', 'shopping_queue', 'ingredients'].forEach((table) => {
-      channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table, filter: `household_id=eq.${household.id}` },
-        refreshSoon,
-      )
-    })
-    channel.subscribe()
+    const unwatch = watchHousehold(household.id, refreshSoon)
     return () => {
       window.clearTimeout(timer)
-      void supabase.removeChannel(channel)
+      unwatch()
     }
   }, [household, reload])
 

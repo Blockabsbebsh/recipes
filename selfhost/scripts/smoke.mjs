@@ -1,7 +1,8 @@
 // End-to-end check of the self-hosted stack through the gateway, with the
 // app's own client library: accounts, sign-up refused, household create and
-// join, row security between households, a transactional RPC, a live update
-// reaching the other member, and the Barbora function behind its token check.
+// join, row security between households, a transactional RPC, the live stream
+// (refusing strangers, reaching the other member), and the Barbora function
+// behind its token check.
 // Makes three throwaway accounts and deletes them (and their data) at the end.
 //
 // Run by scripts/smoke.sh, inside the compose network.
@@ -58,22 +59,28 @@ try {
   const { data: joined, error: joinError } = await b.c.rpc('join_household', { p_invite_code: home.invite_code, p_display_name: 'B' })
   check(!joinError && !!joined, `second account joins by invite code${joinError ? `: ${joinError.message}` : ''}`)
 
-  // B listens the way useHouseholdData does, then A writes.
-  const heard = new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), 15000)
-    b.c.realtime.setAuth(b.token)
-    b.c.channel(`household:${home.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'recipes', filter: `household_id=eq.${home.id}` },
-        () => { clearTimeout(timer); resolve(true) })
-      // Realtime confirms the database side separately, once it is listening.
-      .on('system', {}, (msg) => {
-        if (msg.extension === 'postgres_changes') {
-          if (msg.status === 'ok') void write()
-          else console.log('realtime:', JSON.stringify(msg))
-        }
-      })
-      .subscribe((status, err) => status !== 'SUBSCRIBED' && console.log('realtime:', status, err?.message ?? ''))
-  })
+  // B listens the way src/lib/live.ts does on this server, then A writes.
+  const stream = (token, household = home.id) =>
+    fetch(`${GATEWAY}/live/v1?household=${household}&token=${encodeURIComponent(token)}`)
+  check((await stream(ANON_KEY)).status === 401, 'live stream refuses the anon key')
+  check((await stream(outsider.token)).status === 403, 'live stream refuses an account outside the household')
+  const listening = await stream(b.token)
+  const heard = (async () => {
+    const reader = listening.body.getReader()
+    const decoder = new TextDecoder()
+    let text = ''
+    const deadline = Date.now() + 15000
+    while (Date.now() < deadline) {
+      const next = await Promise.race([reader.read(), new Promise((r) => setTimeout(() => r({ timeout: true }), 1000))])
+      if (next.timeout) continue
+      if (next.done) return false
+      text += decoder.decode(next.value)
+      if (text.includes('event: ready') && !text.includes('wrote')) { text += 'wrote'; await write() }
+      if (text.includes('event: change')) { await reader.cancel(); return true }
+    }
+    await reader.cancel()
+    return false
+  })()
   async function write() {
     const { error } = await a.c.rpc('save_recipe', {
       p_household_id: home.id, p_recipe_id: null, p_expected_updated_at: null, p_title: 'Cepelinai',
@@ -97,7 +104,6 @@ try {
   const body = await priced.json()
   check(priced.status === 200 && Array.isArray(body.results), `Barbora function answers a signed-in user (${body.results?.length ?? 0} matches)`)
 
-  await b.c.removeAllChannels()
 } catch (error) {
   check(false, String(error?.stack ?? error))
 } finally {

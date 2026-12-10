@@ -1,7 +1,8 @@
-# The Supabase pieces this app uses, self-hosted: Postgres, Auth, PostgREST,
-# Realtime, the barbora-products function, and nginx in front serving the app
-# and routing /auth/v1, /rest/v1, /realtime/v1 and /functions/v1 the way the
-# hosted gateway does. No Studio, Storage, Kong, analytics or pooler.
+# The app's backend, as little of it as the app needs: plain Postgres (with
+# pg_cron), GoTrue for sign-in, PostgREST for data, one small Deno service for
+# live updates and the Barbora function, and nginx serving the built app and
+# routing the paths supabase-js expects (/auth/v1, /rest/v1, /functions/v1)
+# plus /live/v1. About 100 MB in all.
 #
 # Reached only through Tailscale Serve: nginx listens on 127.0.0.1 alone.
 # See selfhost/README.md.
@@ -17,39 +18,34 @@ x-small: &small
 services:
   db:
     <<: *small
-    image: supabase/postgres:17.6.1.136
-    mem_limit: 512m
+    build: ./db
+    image: local/recipes-db:17.9-cron
+    mem_limit: 256m
     volumes:
-      - ./db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
-      - ./db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
-      - ./db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
-      - db-data:/var/lib/postgresql/data
-      - db-config:/etc/postgresql-custom
+      - ./db/bootstrap.sh:/docker-entrypoint-initdb.d/10-bootstrap.sh:ro
+      - pg-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
       interval: 5s
       timeout: 5s
       retries: 20
     environment:
-      POSTGRES_HOST: /var/run/postgresql
-      PGPORT: 5432
-      POSTGRES_PORT: 5432
-      PGPASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: postgres
+      POSTGRES_USER: postgres
       POSTGRES_DB: postgres
-      JWT_EXP: 3600
-    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf",
-              "-c", "log_min_messages=fatal", "-c", "shared_buffers=64MB"]
+    command: ["postgres",
+              "-c", "shared_buffers=32MB", "-c", "max_connections=40",
+              "-c", "shared_preload_libraries=pg_cron", "-c", "cron.database_name=postgres",
+              "-c", "log_min_messages=warning"]
 
   auth:
     <<: *small
     image: supabase/gotrue:v2.199.0
-    mem_limit: 128m
+    mem_limit: 96m
     depends_on: { db: { condition: service_healthy } }
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
     environment:
@@ -58,8 +54,8 @@ services:
       API_EXTERNAL_URL: ${PUBLIC_URL}/auth/v1
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
-      GOTRUE_DB_MAX_POOL_SIZE: 5
-      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 5
+      GOTRUE_DB_MAX_POOL_SIZE: 4
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 2
       GOTRUE_SITE_URL: ${PUBLIC_URL}
       # Two accounts, made by hand. Nobody signs up.
       GOTRUE_DISABLE_SIGNUP: "true"
@@ -78,64 +74,38 @@ services:
   rest:
     <<: *small
     image: postgrest/postgrest:v14.18
-    mem_limit: 128m
+    mem_limit: 96m
     depends_on: { db: { condition: service_healthy } }
     environment:
       PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
       PGRST_DB_SCHEMAS: public
       PGRST_DB_MAX_ROWS: 1000
-      PGRST_DB_EXTRA_SEARCH_PATH: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public, extensions
       PGRST_DB_ANON_ROLE: anon
-      PGRST_DB_POOL: 5
+      PGRST_DB_POOL: 4
       PGRST_JWT_SECRET: ${JWT_SECRET}
-      PGRST_APP_SETTINGS_JWT_EXP: 3600
 
-  realtime:
-    <<: *small
-    image: supabase/realtime:v2.177.1
-    mem_limit: 384m
-    depends_on: { db: { condition: service_healthy } }
-    environment:
-      PORT: 4000
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: supabase_admin
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_NAME: postgres
-      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
-      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY}
-      API_JWT_SECRET: ${JWT_SECRET}
-      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      METRICS_JWT_SECRET: ${JWT_SECRET}
-      RELEASE_COOKIE: ${REALTIME_COOKIE}
-      ERL_AFLAGS: -proto_dist inet_tcp
-      GEN_RPC_SOCKET_IP: 127.0.0.1
-      CLUSTER_STRATEGIES: ""
-      RLIMIT_NOFILE: "10000"
-      APP_NAME: realtime
-      # Seeds the one tenant, "realtime-dev"; nginx sends that as the Host.
-      SEED_SELF_HOST: "true"
-      RUN_JANITOR: "true"
-      DISABLE_HEALTHCHECK_LOGGING: "true"
-
-  functions:
+  live:
     <<: *small
     image: denoland/deno:2.6.4
     mem_limit: 128m
+    depends_on: { db: { condition: service_healthy } }
     environment:
       JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://live:${POSTGRES_PASSWORD}@db:5432/postgres
       DENO_DIR: /deno-dir
+      DENO_V8_FLAGS: --max-old-space-size=64
     volumes:
       # The whole repo, read-only: the function imports src/lib/rateLimit.js through a symlink.
       - ..:/repo:ro
       - deno-cache:/deno-dir
-    command: ["run", "--no-lock", "--allow-net", "--allow-env", "--allow-read=/repo", "/repo/selfhost/functions/serve.ts"]
+    command: ["run", "--no-lock", "--node-modules-dir=none", "--allow-net", "--allow-env", "--allow-read=/repo", "/repo/selfhost/live/server.ts"]
 
   gateway:
     <<: *small
     image: nginx:1.29-alpine
-    mem_limit: 64m
-    depends_on: [auth, rest, realtime, functions]
+    mem_limit: 32m
+    depends_on: [auth, rest, live]
     ports:
       - "127.0.0.1:${PORT:-8099}:8080"
     volumes:
@@ -143,6 +113,5 @@ services:
       - ./app:/srv/app:ro
 
 volumes:
-  db-data:
-  db-config:
+  pg-data:
   deno-cache:

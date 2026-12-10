@@ -1,38 +1,53 @@
 # Self-hosting on the home server
 
-The app and the parts of Supabase it uses, on one machine, reached only over
-Tailscale. The app code does not change: supabase-js talks to the same paths
-(`/auth/v1`, `/rest/v1`, `/realtime/v1`, `/functions/v1`) on the app's own
-origin instead of `*.supabase.co`.
+The app and the backend it needs, on one machine, reached only over Tailscale.
+supabase-js talks to the same paths (`/auth/v1`, `/rest/v1`, `/functions/v1`)
+on the app's own origin; the one difference the app knows about is live
+updates (`VITE_LIVE=sse`, `src/lib/live.ts`).
 
-| Service   | What it is                                    | Memory (idle) |
-|-----------|-----------------------------------------------|---------------|
-| db        | `supabase/postgres` 17, with Supabase's roles | ~110 MB       |
-| auth      | GoTrue: password sign-in, sign-ups off        | ~20 MB        |
-| rest      | PostgREST                                     | ~50 MB        |
-| realtime  | Supabase Realtime (live updates)              | ~210 MB       |
-| functions | `barbora-products`, unchanged, under Deno     | ~20 MB        |
-| gateway   | nginx: the built app plus the API routes      | ~10 MB        |
+| Service | What it is                                                  | Memory |
+|---------|-------------------------------------------------------------|--------|
+| db      | Plain Postgres 17 plus pg_cron (`db/Dockerfile`)            | ~50 MB |
+| auth    | GoTrue: password sign-in, sign-ups off                       | ~12 MB |
+| rest    | PostgREST                                                    | ~14 MB |
+| live    | Deno, `live/server.ts`: live updates and the Barbora function | ~20 MB |
+| gateway | nginx: the built app plus the routes above                   | ~10 MB |
 
-Not included: Studio, Storage, Kong, analytics, the pooler, mail. The app
-uses none of them. Without mail there are no confirmation or password-reset
-emails; GoTrue confirms accounts itself, and a forgotten password is reset on
-the server (below).
+About 105 MB in all. Supabase's own image, Realtime, Studio, Kong, Storage and
+the rest are not used: the first version of this stack ran them and took ~390 MB,
+235 of it Realtime alone, for two phones.
 
-`functions/serve.ts` stands in for the hosted runtime's `verify_jwt`: the
-function only answers a valid, unexpired token for a signed-in user.
+- **Database.** `db/bootstrap.sh` creates, on first start, the handful of
+  things a Supabase database has that the migrations rely on: the `anon`,
+  `authenticated` and `service_role` roles with Supabase's statement limits,
+  the default grants the hardening migration takes back, `extensions.pgcrypto`,
+  GoTrue's `auth` schema, and the `supabase_realtime` publication the
+  migrations add tables to (nothing reads it). The migrations then apply
+  unchanged, and the resulting schema was checked identical to Supabase's.
+- **Live updates.** `db/live.sql` adds a trigger to each household table that
+  sends the household id on `pg_notify('household_changes')`. `live/server.ts`
+  listens and holds one Server-Sent Events stream per open app, after checking
+  the access token and household membership; an event says only "changed", and
+  the app reloads as it did on a Realtime event. A stream ends when its token
+  expires, and the app reconnects with a fresh one, catching up as it does.
+- **Barbora function.** `supabase/functions/barbora-products` runs unchanged
+  inside the live service, behind the same check as the hosted `verify_jwt`.
+- **Sign-in.** No mail server: GoTrue confirms accounts itself, and a
+  forgotten password is reset on the server (below).
 
 ## Files
 
-- `docker-compose.yml`, `nginx.conf`, `db/*.sql` (the database's first start)
+- `docker-compose.yml`, `nginx.conf`, `db/` (image, first start, live triggers), `live/server.ts`
 - `scripts/init.sh`: writes `.env` (secrets, mode 600, git-ignored). Run once.
 - `scripts/migrate.sh`: applies new `supabase/migrations/*.sql`, recorded in
-  `supabase_migrations.schema_migrations` as the Supabase CLI does.
+  `supabase_migrations.schema_migrations` as the Supabase CLI does, then
+  `db/live.sql`, and has PostgREST reload its schema.
 - `scripts/build-app.sh`: builds the app into `app/`, which nginx serves.
 - `scripts/smoke.sh`: end-to-end check through the gateway with throwaway
   accounts (sign-in, sign-up refused, household and invite, row security, an
-  RPC, a live update, the Barbora function). Cleans up after itself.
-- `scripts/import.sh`: the one-time copy from the hosted project.
+  RPC, the live stream, the Barbora function). Cleans up after itself.
+- `scripts/import.sh`: the one-time copy from the hosted project (done
+  2026-12-10), using `scripts/load.sh`.
 
 ## The move
 
@@ -73,10 +88,10 @@ back by hand.
 - New migration: add it to `supabase/migrations/`, then `scripts/migrate.sh`.
 - App change: `git pull && selfhost/scripts/build-app.sh`. Phones get it at
   their next launch (`index.html` is never cached).
-- Function change: `docker compose restart functions`.
+- Function or live-service change: `docker compose restart live`.
 - Forgotten password:
   ```bash
-  docker compose exec db psql -U supabase_admin -d postgres -c \
+  docker compose exec db psql -U postgres -d postgres -c \
     "update auth.users set encrypted_password = extensions.crypt('NEW PASSWORD', extensions.gen_salt('bf')) where email = 'someone@example.com'"
   ```
 - Backups: the nightly bun-backup should carry a `pg_dump` of this database
