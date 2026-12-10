@@ -1088,6 +1088,14 @@ function HouseholdSetup({ loading, error, onCreate, onJoin }: {
   )
 }
 
+function dishesLabel(count: number) {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} patiekalas`
+  if (mod10 >= 2 && mod10 <= 9 && (mod100 < 10 || mod100 >= 20)) return `${count} patiekalai`
+  return `${count} patiekalų`
+}
+
 function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd }: {
   entries: RosterEntry[]
   recent: RosterEntry[]
@@ -1105,15 +1113,21 @@ function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd }: {
           {entries.map((entry) => {
             const recipe = recipeById.get(entry.recipe_id)
             if (!recipe || recipe.deleted_at) return null
+            const ingCount = recipe.recipe_ingredients.length
             return (
               <article className="meal-card" data-accent={groupAccent(dishTypeFor(recipe))} key={entry.id}>
                 <button className="meal-open" onClick={() => onOpen(entry)} aria-label={`Atverti „${recipe.title}“`}>
                 <div className="meal-copy">
-                  <h2>{recipe.title}</h2>
-                  <div className="meal-head">
-                    <span className="dish-tag">{dishTypeFor(recipe)}</span>
-                    <span className="cuisine-tag">{cuisineFor(recipe)}</span>
+                  <div className="meal-top">
+                    <div className="meal-head">
+                      <span className="cat-dot" aria-hidden="true" />
+                      <span className="dish-tag">{dishTypeFor(recipe)}</span>
+                      <span className="meta-sep" aria-hidden="true">·</span>
+                      <span className="cuisine-tag">{cuisineFor(recipe)}</span>
+                    </div>
+                    {ingCount > 0 && <span className="ing-count">{ingCount} prod.</span>}
                   </div>
+                  <h2>{recipe.title}</h2>
                   {/* One line, cut off where it runs out of room. The whole
                       list and the notes are what the window is for, and a card
                       that reprints them is a card you never need to open. */}
@@ -1127,7 +1141,7 @@ function CurrentView({ entries, recent, recipeById, onOpen, onQueue, onAdd }: {
       )}
       {recent.length > 0 && (
         <section className="recent-section">
-          <div className="section-heading"><div><p className="eyebrow">Pastarosios 5 dienos</p><h2>Neseniai gaminta</h2></div></div>
+          <div className="section-heading"><h2>Neseniai gaminta</h2><span className="fine-print">5 d.</span></div>
           <div className="recent-strip">
             {recent.map((entry) => {
               const recipe = recipeById.get(entry.recipe_id)
@@ -1160,22 +1174,51 @@ function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTick
   onComplete: () => void
   onInspect: (item: { item: string; href: string | null }) => void
 }) {
+  const [plannedExpanded, setPlannedExpanded] = useState(false)
   const progress = shoppingProgress(count, [...ticked].length)
+  const plannedEntries = queue.filter((entry) => {
+    const recipe = recipeById.get(entry.recipe_id)
+    return recipe && !recipe.deleted_at
+  })
   return (
     <div className="page-stack shop-page">
-      <div className="section-heading"><h2>Suplanuoti patiekalai</h2></div>
-      {queue.length === 0 ? <EmptyState title="Krepšelis tuščias" text="Pasirinkite visus norimus patiekalus ir gausite vieną bendrą sąrašą." action="Rinktis patiekalus" onAction={onAdd} /> : (
+      {plannedEntries.length === 0 ? <EmptyState title="Krepšelis tuščias" text="Pasirinkite visus norimus patiekalus ir gausite vieną bendrą sąrašą." action="Rinktis patiekalus" onAction={onAdd} /> : (
         <>
-          <div className="queue-chips">
-            {queue.map((entry) => {
-              const recipe = recipeById.get(entry.recipe_id)
-              if (!recipe || recipe.deleted_at) return null
-              return <div className="queue-chip" key={entry.id}><span>{recipe.title}</span><button aria-label={`Pašalinti „${recipe.title}“`} onClick={() => onRemove(entry)}><CloseIcon size={14} strokeWidth={2.2} /></button></div>
-            })}
-          </div>
+          <section className="planned-strip" aria-label="Suplanuoti patiekalai">
+            <div className="planned-summary">
+              <div>
+                <span className="ps-label">Suplanuoti patiekalai</span>
+                <strong>{dishesLabel(plannedEntries.length)}</strong>
+              </div>
+              {plannedEntries.length > 1 && (
+                <button
+                  type="button"
+                  className="ps-toggle"
+                  aria-expanded={plannedExpanded}
+                  onClick={() => setPlannedExpanded((open) => !open)}
+                >
+                  {plannedExpanded ? 'Suskleisti' : 'Keisti'}
+                  <ChevronIcon size={14} />
+                </button>
+              )}
+            </div>
+            <div className={`queue-chips${plannedExpanded ? ' is-expanded' : ''}`}>
+              {plannedEntries.map((entry) => {
+                const recipe = recipeById.get(entry.recipe_id)!
+                return (
+                  <div className="queue-chip" key={entry.id}>
+                    <span>{recipe.title}</span>
+                    <button aria-label={`Pašalinti „${recipe.title}“`} onClick={() => onRemove(entry)}>
+                      <CloseIcon size={14} strokeWidth={2.2} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
           {suggestion}
           <section className="shopping-card">
-            <div className="section-heading"><h2>Pirkinių sąrašas</h2><span className="count-pill">{progress.ticked} / {count}</span></div>
+            <div className="shop-progress-head"><h2>Pirkinių sąrašas</h2><span className="count-pill">{progress.ticked} / {count}</span></div>
             {count > 0 && (
               <div className="shop-progress" role="presentation">
                 <i style={{ width: `${Math.round(progress.fraction * 100)}%` }} />
@@ -1184,10 +1227,11 @@ function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTick
             {count ? sections.map((group) => (
               <div className="shop-section" data-accent={sectionAccent(group.section)} key={group.section}>
                 <h3 className="shop-section-title">
+                  <span className="cat-dot" aria-hidden="true" />
                   <BarboraLink href={SECTION_BARBORA_URLS[group.section] ?? null}>
                     {SECTION_LABELS[group.section]} {SECTION_BARBORA_URLS[group.section] && <ExternalIcon size={13} />}
                   </BarboraLink>
-                  <span>{group.items.length}</span>
+                  <span className="aisle-count">{group.items.length}</span>
                 </h3>
                 <ul className="ingredient-shopping-list">
                   {group.items.map((item) => (
@@ -1202,13 +1246,13 @@ function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTick
                           aria-pressed={ticked.has(item.item)}
                           aria-label={`Pažymėti „${item.item}“ kaip įdėtą`}
                           onClick={() => onToggleTicked(item.item)}
-                        ><span aria-hidden="true"><CheckIcon size={16} strokeWidth={2.6} /></span></button>
+                        ><span aria-hidden="true"><CheckIcon size={15} strokeWidth={2.6} /></span></button>
                         <button type="button" className="shop-item" onClick={() => onInspect(item)}>
                           <strong>{item.item}</strong>
                           <ChevronIcon size={16} />
                         </button>
                       </div>
-                      {queue.length > 1 && <div className="ingredient-recipe-tags">{[...item.recipes].map((title) => <span key={title}>{title}</span>)}</div>}
+                      {plannedEntries.length > 1 && <div className="ingredient-recipe-tags">{[...item.recipes].map((title) => <span key={title}>{title}</span>)}</div>}
                     </li>
                   ))}
                 </ul>
@@ -1218,7 +1262,9 @@ function ShoppingView({ queue, recipeById, sections, count, ticked, onToggleTick
           {/* Never disabled by the ticks. Buying without ticking is the
               ordinary way to use a list, and a button that refuses to believe
               you is worse than one that cannot count. */}
-          <button className="button success wide complete-button" disabled={loading} onClick={onComplete}><CheckIcon size={19} /> Apsipirkta</button>
+          <div className="shop-dock">
+            <button className="button success wide complete-button" disabled={loading} onClick={onComplete}><CheckIcon size={19} /> Apsipirkta</button>
+          </div>
           <p className="center-note">Visi suplanuoti patiekalai bus perkelti į „Meniu“, o krepšelis išvalytas.</p>
         </>
       )}

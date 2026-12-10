@@ -236,58 +236,19 @@ The log exists to separate two failures that look identical from the outside: a 
 
 ## Colour
 
-The app was cream on cream: a `#f7f2e8` page, `#fffdf8` cards, and four
-percent between them — which at arm's length in a kitchen is nothing, so a
-card did not read as a card. Orange was the only other colour and it was on
-everything that could be tapped, which meant it told you nothing about which
-of two things to tap. The primary button and the import link beside it were
-the same colour, and on a recipe tile the cuisine was set in bold orange
-beside a black dish name, so the aside won.
+The app uses the **Warm Kitchen** palette defined at the top of `src/styles.css`:
 
-What is there now is three things, and `src/styles.css` begins with all of
-them:
+- **Warm linen and espresso surfaces.** A warm `#faf7f2` linen canvas with pure white `#ffffff` elevated cards in light mode, and `#161412` espresso charcoal with `#211e1a` cards in dark mode.
+- **Herb green primary, terracotta secondary.** Deep herb green (`#2d5a43` light / `#63b88a` dark) is spent on primary actions, active navigation, and checked progress. Warm terracotta (`#a94422` light / `#ee8c67` dark) highlights basket-overlap ideas (`Tinka prie krepšelio`) and the basket count badge.
+- **Semantic category dots.** Seven shop aisles and every dish type carry a muted colour from `src/lib/palette.js`, shown as a subtle dot beside the label rather than flooding whole cards. The label always names the aisle or dish type beside its dot.
 
-- **A quiet neutral shell.** A cool grey canvas with white cards on it. The
-  point is not the grey; it is that white is now available to mean "this is a
-  surface", and black text has something to be black against.
-- **One brand colour, spent deliberately.** The primary button, the brand
-  mark, the active tab, the basket badge. Secondary actions are grey, which
-  is the whole reason the primary one is visible.
-- **Accents that mean something.** Seven shop aisles and every dish type
-  carry a colour, from `src/lib/palette.js`. The aisle is still written out
-  in words beside its colour — the colour halves the time it takes to find
-  where the frozen things start, and costs nothing to anyone who cannot see
-  it. A recipe card takes the same colour as a wash across the whole card,
-  which is what makes a soup and a pudding different objects at a glance
-  without drawing anything new.
+Two rules hold the rest together. Every ink clears 4.5:1 on the surface it is written on, in both themes. And no rule outside the token block at the top of the stylesheet names a colour, which keeps both themes in sync without duplicating layout rules.
 
-The first version of this ran a coloured rail down the side of every aisle
-and every library group as well. It said what the coloured heading already
-said, and a hard vertical edge beside a column of soft cards is the loudest
-mark on the screen for the least information. The tint replaced it.
+Dark is by `prefers-color-scheme` only. There is no in-app switch, because the phone already has one and a second one is a setting to get wrong.
 
-Two rules hold the rest together. Every ink clears 4.5:1 on the surface it is
-written on, in both themes; the old orange-on-white text button was at 2.6.
-And no rule outside the token block at the top of the stylesheet names a
-colour, which is what makes the dark theme thirty lines rather than a second
-stylesheet — and what keeps the two themes from drifting apart in layout.
+## Typography
 
-Dark is by `prefers-color-scheme` only. There is no in-app switch, because
-the phone already has one and a second one is a setting to get wrong.
-
-## The dish names are set in the system font
-
-For a long time the stylesheet asked for DM Serif Display and nothing loaded
-it — no `@font-face`, no link — so every phone drew whatever serif it had, and
-Android's is not Georgia. Three candidates were set on the same recipe card
-and compared side by side: a downloaded serif, a downloaded grotesk, and the
-system font at a heavier weight. The system font won, and not by default: it
-already draws `ąčęėįšųūž` correctly on both phones, it costs nothing to
-fetch, and at 660 with -.021em of tracking it has more presence than the
-serif it replaces.
-
-`--title-weight` and `--title-tracking` are the whole treatment. Adding a
-webfont later means adding a family beside them, not rewriting seven rules.
+Headings and dish titles use a local serif (`--font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif`) at regular weight with slight negative tracking (`--title-tracking`), while controls, counts, and metadata use the platform system sans-serif. Both render Lithuanian diacritics (`ąčęėįšųūž`) natively without fetching external webfonts.
 
 ## The scroll log is no longer on the menu
 
@@ -343,6 +304,14 @@ The library still remembers which recipe was open, under the same
 `expandedRecipeId` it always used; only what that means on screen changed.
 
 ## Ticking things off in the shop
+
+In the shop, the grocery list should be reachable immediately rather than
+buried beneath six planned meal rows. Planned meals sit in a compact
+collapsible card at the top (`.planned-strip`) showing a sideways-scrolling
+pill row by default, with a **Keisti** toggle that expands them into a full
+vertical list when editing. **Apsipirkta** sits in a sticky footer dock
+(`.shop-dock`) flush with the top edge of the bottom navigation bar so
+scrolled rows never peek underneath it.
 
 The list had no per-item state: thirty-eight things in seven aisles, and the
 only record of what was already in the trolley was your own memory. There is

@@ -1,4 +1,5 @@
 import { cuisineFor, dishTypeFor } from '../lib/categories'
+import { groupAccent } from '../lib/palette'
 import type { Recipe } from '../lib/types'
 import { BackIcon, ExternalIcon, PencilIcon, TrashIcon } from './icons'
 import { Modal } from './Modal'
@@ -22,8 +23,8 @@ export function RecipeDetail({ recipe, lastCookedLabel, actions, onClose, onEdit
     footer={<div className="detail-actions">{actions.map(action => <button key={action.label}
       className={`button ${action.tone === 'ok' ? 'primary' : 'secondary'}`} onClick={action.onClick}>
       {action.icon}{action.label}</button>)}</div>}>
-    <div className="recipe-detail">
-      <div className="recipe-detail-tags"><span>{dishTypeFor(recipe)}</span><span>{cuisineFor(recipe)}</span></div>
+    <div className="recipe-detail" data-accent={groupAccent(dishTypeFor(recipe))}>
+      <div className="recipe-detail-tags"><span className="cat-dot" aria-hidden="true" /><span>{dishTypeFor(recipe)}</span><span className="meta-sep" aria-hidden="true">·</span><span>{cuisineFor(recipe)}</span></div>
       <h2 className="detail-title">{recipe.title}</h2>
       <p className="detail-history">{lastCookedLabel}</p>
       <p className="detail-heading">Produktai <b>{ingredients.length}</b></p>

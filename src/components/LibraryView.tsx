@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { cuisineFor, dishTypeFor, recipeTagNames } from '../lib/categories'
 import { normalizeTitle } from '../lib/parser'
 import { daysSinceCooked, facetCounts, orderLibrary } from '../lib/library'
+import { groupAccent } from '../lib/palette'
 import type { Recipe } from '../lib/types'
 import { ChevronIcon, CloseIcon, FilterIcon, SearchIcon } from './icons'
 
@@ -74,7 +75,8 @@ export function LibraryView({ recipes, categories, lastCooked, expanded, onExpan
       <div className="recipe-list">{shown.map(entry => {
         const days = entry.lastCooked ? daysSinceCooked(entry.lastCooked, today) : null
         const state = readyIds.has(entry.id) ? 'Meniu' : queuedIds.has(entry.id) ? 'Krepšelyje' : days === null ? null : days === 0 ? 'Gaminta šiandien' : days === 1 ? 'Gaminta vakar' : `Gaminta prieš ${days} d.`
-        return <button className={`recipe-row ${expanded === entry.id ? 'expanded' : ''}`} key={entry.id} aria-haspopup="dialog" onClick={() => onExpandedChange(entry.id)}>
+        return <button className={`recipe-row ${expanded === entry.id ? 'expanded' : ''}`} data-accent={groupAccent(entry.dishType)} key={entry.id} aria-haspopup="dialog" onClick={() => onExpandedChange(entry.id)}>
+          <span className="cat-dot" aria-hidden="true" />
           <span className="recipe-row-copy"><strong>{entry.title}</strong>
             <small>{active && active !== UNTRIED ? entry.cuisine : entry.dishType}{state && <> · <em className={readyIds.has(entry.id) || queuedIds.has(entry.id) ? 'planned' : ''}>{state}</em></>}</small></span>
           <ChevronIcon size={16} />
